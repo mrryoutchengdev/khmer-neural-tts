@@ -1,0 +1,35 @@
+{
+  "style_inspiration": {
+    "reference_name": "Sreymom-inspired clear Khmer narration",
+    "description_km": "លំនាំការអានច្បាស់លាស់ ទន់ភ្លន់ មានចង្វាក់ឈប់ត្រឹមត្រូវ និងសំនៀងធម្មជាតិដូចអ្នកអានសំឡេងស្រីមុំ។",
+    "note_km": "ប្រព័ន្ធនេះមិនប្រើ ឬចម្លងទម្ងន់ម៉ូដែលពាណិជ្ជកម្មណាមួយទេ — អ្នកអាចថតទិន្នន័យសំឡេងផ្ទាល់ខ្លួនរបស់លីហេង (ប្រុស) និងលីហួរ (ស្រី) ដោយយករចនាបថអានច្បាស់ៗជាគំរូ ដើម្បីបង្ហាត់ម៉ូដែលពីសូន្យ។"
+  },
+  "speakers": [
+    {
+      "id": 0,
+      "key": "lyheng",
+      "name_km": "លីហេង",
+      "name_en": "Lyheng",
+      "gender": "male",
+      "gender_km": "ប្រុស",
+      "default_speed": 0.98,
+      "demo_base_f0_hz": 128.0,
+      "demo_pitch_range_hz": 16.0,
+      "demo_formant_tilt": 0.85,
+      "description_km": "សំឡេងបុរសកក់ក្តៅ ច្បាស់លាស់ សម្រាប់អានព័ត៌មាន មេរៀន និងការសន្ទនា (លំនាំរចនាបថច្បាស់លាស់ដូចស្រីមុំ)។"
+    },
+    {
+      "id": 1,
+      "key": "lyhour",
+      "name_km": "លីហួរ",
+      "name_en": "Lyhour",
+      "gender": "female",
+      "gender_km": "ស្រី",
+      "default_speed": 1.0,
+      "demo_base_f0_hz": 218.0,
+      "demo_pitch_range_hz": 26.0,
+      "demo_formant_tilt": 1.15,
+      "description_km": "សំឡេងស្ត្រីភ្លឺស្រទន់ អានច្បាស់មួយៗ មានចង្វាក់ធម្មជាតិយកលំនាំរចនាបថពីសំឡេងស្រីមុំ។"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Train the Khmer Neural TTS (FastSpeech-style) acoustic model from scratch."""
+"""Train the Khmer Neural TTS (FastSpeech-style, single or multi-speaker) model from scratch."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import time
 from pathlib import Path
 from typing import Dict, List
 
-import numpy as np
 import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
@@ -60,16 +59,16 @@ class KhmerTTSDataset(Dataset):
             n_mels=self.audio_cfg["n_mels"],
             fmin=self.audio_cfg["fmin"],
             fmax=self.audio_cfg["fmax"],
-        )  # (T_mel, n_mels)
+        )
 
         token_ids = rec["token_ids"]
-        # Use precomputed forced-alignment durations if present, else uniform heuristic fallback
         durations = rec.get("durations")
         if not durations or len(durations) != len(token_ids):
             durations = estimate_heuristic_durations(len(token_ids), mel.shape[0])
 
         return {
             "utt_id": rec["utt_id"],
+            "speaker_id": int(rec.get("speaker_id", 0)),
             "token_ids": torch.tensor(token_ids, dtype=torch.long),
             "durations": torch.tensor(durations, dtype=torch.long),
             "mel": torch.from_numpy(mel),
@@ -80,6 +79,7 @@ def collate_fn(batch: List[Dict]) -> Dict:
     B = len(batch)
     text_lengths = torch.tensor([x["token_ids"].size(0) for x in batch], dtype=torch.long)
     mel_lengths = torch.tensor([x["mel"].size(0) for x in batch], dtype=torch.long)
+    speaker_ids = torch.tensor([x["speaker_id"] for x in batch], dtype=torch.long)
     max_t = int(text_lengths.max().item())
     max_m = int(mel_lengths.max().item())
     n_mels = batch[0]["mel"].size(1)
@@ -101,6 +101,7 @@ def collate_fn(batch: List[Dict]) -> Dict:
         "durations": durations,
         "mels": mels,
         "mel_lengths": mel_lengths,
+        "speaker_ids": speaker_ids,
     }
 
 
@@ -165,9 +166,20 @@ def main() -> None:
         device = torch.device(args.device)
 
     tokenizer = PhonemeTokenizer.load(args.data_dir / "vocab.json")
+    speakers_path = args.data_dir / "speakers.json"
+    speakers_meta: List[Dict] = []
+    if speakers_path.exists():
+        raw_spk = json.loads(speakers_path.read_text(encoding="utf-8"))
+        speakers_meta = raw_spk.get("speakers", []) if isinstance(raw_spk, dict) else raw_spk
+
+    max_spk_id = max((int(s["id"]) for s in speakers_meta), default=0)
+    n_speakers = max(1, max_spk_id + 1) if len(speakers_meta) > 1 else 1
+
     model_cfg = TTSModelConfig(
         vocab_size=len(tokenizer),
         n_mels=audio_cfg["n_mels"],
+        n_speakers=n_speakers,
+        speaker_emb_dim=model_preset["d_model"] if n_speakers > 1 else 0,
         **model_preset,
     )
     model = KhmerTTSModel(model_cfg).to(device)
@@ -196,8 +208,9 @@ def main() -> None:
         print(f"Resumed from {args.resume} at epoch {start_epoch}")
 
     total_steps = max(1, epochs * len(train_loader))
-    print(f"Device: {device} | Preset: {args.preset} | Vocab: {len(tokenizer)} | Params: {model.count_parameters():,}")
-    print(f"Train utterances: {len(train_ds)} | Val utterances: {len(val_ds) if val_ds else 0}")
+    spk_summary = ", ".join(f"{s.get('name_km', s.get('key'))} (id={s['id']})" for s in speakers_meta) or "single"
+    print(f"Device: {device} | Preset: {args.preset} | Vocab: {len(tokenizer)} | Speakers: {n_speakers} [{spk_summary}]")
+    print(f"Params: {model.count_parameters():,} | Train: {len(train_ds)} | Val: {len(val_ds) if val_ds else 0}")
 
     for epoch in range(start_epoch, epochs + 1):
         t0 = time.time()
@@ -214,9 +227,10 @@ def main() -> None:
             durations = batch["durations"].to(device)
             mels = batch["mels"].to(device)
             mel_lengths = batch["mel_lengths"].to(device)
+            speaker_ids = batch["speaker_ids"].to(device)
 
             optimizer.zero_grad(set_to_none=True)
-            outputs = model(token_ids, text_lengths, durations, mel_lengths)
+            outputs = model(token_ids, text_lengths, durations, mel_lengths, speaker_ids=speaker_ids)
             loss, mb, ma, dl = compute_loss(outputs, mels, durations, dur_weight)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip)
@@ -248,6 +262,7 @@ def main() -> None:
                         batch["text_lengths"].to(device),
                         batch["durations"].to(device),
                         batch["mel_lengths"].to(device),
+                        speaker_ids=batch["speaker_ids"].to(device),
                     )
                     l, _, ma, dl = compute_loss(
                         outputs,
@@ -274,6 +289,7 @@ def main() -> None:
             "model_config": model_cfg.__dict__,
             "audio_config": audio_cfg,
             "vocab_symbols": tokenizer.symbols,
+            "speakers": speakers_meta,
             "model_state": model.state_dict(),
             "optimizer_state": optimizer.state_dict(),
         }

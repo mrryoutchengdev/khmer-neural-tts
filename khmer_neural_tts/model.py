@@ -37,6 +37,8 @@ class TTSModelConfig:
     postnet_channels: int = 256
     postnet_kernel_size: int = 5
     max_seq_len: int = 2048
+    n_speakers: int = 1
+    speaker_emb_dim: int = 0
 
 
 class SinusoidalPositionalEncoding(nn.Module):
@@ -229,9 +231,34 @@ class KhmerTTSModel(nn.Module):
             dropout=cfg.dropout,
         )
 
+        # Optional multi-speaker conditioning (e.g., Lyheng=0 male, Lyhour=1 female)
+        if cfg.n_speakers > 1:
+            spk_dim = cfg.speaker_emb_dim if cfg.speaker_emb_dim > 0 else cfg.d_model
+            self.speaker_emb = nn.Embedding(cfg.n_speakers, spk_dim)
+            self.speaker_proj = nn.Linear(spk_dim, cfg.d_model) if spk_dim != cfg.d_model else nn.Identity()
+        else:
+            self.speaker_emb = None
+            self.speaker_proj = None
+
     def _make_pad_mask(self, lengths: torch.Tensor, max_len: int) -> torch.Tensor:
         idx = torch.arange(max_len, device=lengths.device).unsqueeze(0)
         return idx >= lengths.unsqueeze(1)  # True where padded
+
+    def _apply_speaker(
+        self,
+        enc_out: torch.Tensor,
+        speaker_ids: Optional[torch.Tensor],
+        pad_mask: Optional[torch.Tensor] = None,
+    ) -> torch.Tensor:
+        if self.speaker_emb is None:
+            return enc_out
+        if speaker_ids is None:
+            speaker_ids = torch.zeros(enc_out.size(0), device=enc_out.device, dtype=torch.long)
+        spk_vec = self.speaker_proj(self.speaker_emb(speaker_ids)).unsqueeze(1)  # (B, 1, D)
+        out = enc_out + spk_vec
+        if pad_mask is not None:
+            out = out.masked_fill(pad_mask.unsqueeze(-1), 0.0)
+        return out
 
     def encode(self, token_ids: torch.Tensor, text_lengths: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         pad_mask = self._make_pad_mask(text_lengths, token_ids.size(1))
@@ -247,8 +274,10 @@ class KhmerTTSModel(nn.Module):
         text_lengths: torch.Tensor,
         durations: torch.Tensor,
         mel_lengths: torch.Tensor,
+        speaker_ids: Optional[torch.Tensor] = None,
     ) -> dict:
         enc_out, text_pad_mask = self.encode(token_ids, text_lengths)
+        enc_out = self._apply_speaker(enc_out, speaker_ids, text_pad_mask)
         log_dur_pred = self.duration_predictor(enc_out, text_pad_mask)
 
         max_mel_len = int(mel_lengths.max().item())
@@ -273,11 +302,21 @@ class KhmerTTSModel(nn.Module):
         }
 
     @torch.no_grad()
-    def infer(self, token_ids: torch.Tensor, speed: float = 1.0) -> Tuple[torch.Tensor, torch.Tensor]:
+    def infer(
+        self,
+        token_ids: torch.Tensor,
+        speed: float = 1.0,
+        speaker_id: Optional[int] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Generate mel spectrogram from a single phoneme sequence (1, T_text)."""
         self.eval()
         text_lengths = torch.tensor([token_ids.size(1)], device=token_ids.device, dtype=torch.long)
         enc_out, text_pad_mask = self.encode(token_ids, text_lengths)
+        speaker_ids = None
+        if self.speaker_emb is not None:
+            sid = 0 if speaker_id is None else int(speaker_id)
+            speaker_ids = torch.tensor([sid], device=token_ids.device, dtype=torch.long)
+        enc_out = self._apply_speaker(enc_out, speaker_ids, text_pad_mask)
         log_dur_pred = self.duration_predictor(enc_out, text_pad_mask)
         # Convert log(d + 1) -> integer frame duration scaled by 1/speed
         dur_pred = (torch.exp(log_dur_pred) - 1.0).clamp(min=1.0)
