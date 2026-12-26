@@ -1,0 +1,44 @@
+{
+  "audio": {
+    "sample_rate": 22050,
+    "n_fft": 1024,
+    "hop_length": 256,
+    "win_length": 1024,
+    "n_mels": 80,
+    "fmin": 50.0,
+    "fmax": 8000.0
+  },
+  "presets": {
+    "tiny": {
+      "d_model": 128,
+      "encoder_layers": 2,
+      "decoder_layers": 2,
+      "n_heads": 4,
+      "conv_filter_size": 512,
+      "conv_kernel_size": 5,
+      "duration_filter_size": 128,
+      "postnet_channels": 128,
+      "dropout": 0.1
+    },
+    "base": {
+      "d_model": 256,
+      "encoder_layers": 4,
+      "decoder_layers": 4,
+      "n_heads": 4,
+      "conv_filter_size": 1024,
+      "conv_kernel_size": 9,
+      "duration_filter_size": 256,
+      "postnet_channels": 256,
+      "dropout": 0.1
+    }
+  },
+  "training": {
+    "batch_size": 16,
+    "epochs": 100,
+    "learning_rate": 0.0005,
+    "warmup_steps": 400,
+    "grad_clip": 1.0,
+    "duration_loss_weight": 0.25,
+    "save_every": 10
+  }
+}

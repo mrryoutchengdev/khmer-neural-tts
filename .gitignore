@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+data/
+runs/
+outputs/
+*.pt
+*.pth
+*.wav
+*.mp3
+.DS_Store
