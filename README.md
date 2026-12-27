@@ -9,45 +9,41 @@
 | `0` | `lyheng` | **លីហេង** | ប្រុស (Male) | សំឡេងបុរសកក់ក្តៅ អានច្បាស់លាស់ (យកលំនាំរចនាបថចង្វាក់អានពីសំឡេងស្រីមុំ) |
 | `1` | `lyhour` | **លីហួរ** | ស្រី (Female) | សំឡេងស្ត្រីភ្លឺស្រទន់ អានច្បាស់មួយៗ (យកលំនាំរចនាបថពីសំឡេងស្រីមុំ) |
 
-> **ចំណាំសំខាន់**: ប្រព័ន្ធនេះមិនចម្លង ឬប្រើទម្ងន់ម៉ូដែលពាណិជ្ជកម្មរបស់ស្រីមុំទេ។ ដើម្បីឱ្យ **លីហេង** និង **លីហួរ** និយាយដូចមនុស្សពិត សូមថតទិន្នន័យសំឡេងខ្មែរពិតរបស់អ្នកអានប្រុសម្នាក់ និងស្រីម្នាក់ (ប្រហែល 1–5 ម៉ោងក្នុងម្នាក់) ដោយយកចង្វាក់អានច្បាស់ៗជាគំរូ។
+## ទិន្នន័យសំឡេងខ្មែរពិត (Open-License Datasets)
 
-## ដំណើរការលើ Google Colab
+`prepare_real_data.py` គាំទ្រការទាញយក និងបម្លែងទិន្នន័យសំឡេងខ្មែរពិតដោយស្វ័យប្រវត្តិ (22,050 Hz mono PCM16)៖
+
+| Source flag | Dataset | ទំហំ / ប្រវែង | អាជ្ញាប័ណ្ណ | ភេទ / Mapping |
+|---|---|---|---|---|
+| `openslr42` | [OpenSLR SLR42](https://openslr.org/42/) (`km_kh_male.zip`) | ~2,906 clips (826 MiB) | CC BY-SA 4.0 | ប្រុស → `lyheng` |
+| `fleurs` | [Google FLEURS `km_kh`](https://huggingface.co/datasets/google/fleurs) | ~1,654+ train clips (~7 ម៉ោង) | CC BY 4.0 | ប្រុស → `lyheng`, ស្រី → `lyhour` |
+| `km_corpus` | [`seanghay/km-speech-corpus`](https://huggingface.co/datasets/seanghay/km-speech-corpus) | ~14,838 clips (~10.4 ម៉ោង) | CC BY 4.0 | Khmer speech corpus |
+| `both` | OpenSLR SLR42 + FLEURS `km_kh` | បញ្ចូលគ្នា | CC BY-SA 4.0 / CC BY 4.0 | `lyheng` (ប្រុស) + `lyhour` (ស្រី) |
+
+> **ចំណាំ**: អ្នកក៏អាចប្រើទិន្នន័យថតផ្ទាល់ខ្លួន និង `rinabuoy/khm-asr-open` (~8.7 ម៉ោង) ដោយរៀបចំជា `metadata.csv` (`utt_id|speaker|raw_text`) + `wavs/*.wav`។
+
+## ដំណើរការលើ Google Colab (GPU)
 
 ```python
 !git clone https://github.com/mrryoutchengdev/khmer-neural-tts.git
 %cd khmer-neural-tts
-!pip install -q -r requirements-train.txt
-!python3 generate_demo_dataset.py --output-dir data/demo_khmer
-!python3 -m khmer_neural_tts.dataset_tools --dataset-dir data/demo_khmer --output-dir data/prepared
-!python3 train.py --data-dir data/prepared --preset tiny --epochs 50 --output-dir runs/lyheng_lyhour
-!python3 synthesize.py --checkpoint runs/lyheng_lyhour/best.pt --speaker lyheng --text "សួស្តី! ខ្ញុំឈ្មោះលីហេង។" --output outputs/lyheng.wav
-!python3 synthesize.py --checkpoint runs/lyheng_lyhour/best.pt --speaker lyhour --text "ចាស សួស្តី! ខ្ញុំឈ្មោះលីហួរ។" --output outputs/lyhour.wav
+!git pull origin main
+!pip install -q -r requirements-train.txt -r requirements-data.txt
+
+# ទាញយកទិន្នន័យសំឡេងខ្មែរពិត (OpenSLR SLR42 + Google FLEURS km_kh)
+!python3 prepare_real_data.py --source both --output-dir data/khmer_real
+!python3 -m khmer_neural_tts.dataset_tools --dataset-dir data/khmer_real --output-dir data/prepared_real
+
+# បង្ហាត់ម៉ូដែលលើ GPU
+!python3 train.py --data-dir data/prepared_real --preset base --epochs 150 --batch-size 16 --output-dir runs/lyheng_lyhour_real
+
+# បង្កើតសំឡេងលីហេង (ប្រុស), លីហួរ (ស្រី) និងសន្ទនា
+!python3 synthesize.py --checkpoint runs/lyheng_lyhour_real/best.pt --speaker lyheng --text "សួស្តី! ខ្ញុំឈ្មោះលីហេង។" --output outputs/lyheng.wav
+!python3 synthesize.py --checkpoint runs/lyheng_lyhour_real/best.pt --speaker lyhour --text "ចាស សួស្តី! ខ្ញុំឈ្មោះលីហួរ។" --output outputs/lyhour.wav
+!python3 synthesize.py --checkpoint runs/lyheng_lyhour_real/best.pt --dialogue dialogue_sample.txt --output outputs/dialogue.wav
 ```
 
-បើអ្នកបាន `git clone` រួចហើយ សូមរត់ `!git pull origin main` ដើម្បីទាញយកការអាប់ដេតម៉ូដែលលីហេង & លីហួរ។
-
-## ទម្រង់ Dataset សម្រាប់សំឡេងពិត (`metadata.csv`)
-
-```text
-lyheng_0001|lyheng|សួស្តី! សូមស្វាគមន៍មកកាន់ប្រទេសកម្ពុជា។
-lyhour_0001|lyhour|ចាស សួស្តី! ថ្ងៃនេះអាកាសធាតុល្អណាស់។
-```
-
-ដាក់ឯកសារ `.wav` (22,050 Hz, mono, PCM16) ក្នុងថត `wavs/` ហើយរត់៖
-
-```bash
-python3 -m khmer_neural_tts.dataset_tools --dataset-dir data/my_voices --output-dir data/prepared_real
-python3 train.py --data-dir data/prepared_real --preset base --epochs 200 --batch-size 16 --output-dir runs/lyheng_lyhour_base
-```
-
-## សំយោគសន្ទនារវាងលីហេង & លីហួរ
-
-```bash
-python3 synthesize.py \
-  --checkpoint runs/lyheng_lyhour/best.pt \
-  --dialogue dialogue_sample.txt \
-  --output outputs/dialogue.wav
-```
+*(បើចង់សាកល្បងលឿនលើទិន្នន័យ demo ដំបូង សូមរត់ `generate_demo_dataset.py` ហើយប្រើ `--preset tiny`)*។
 
 ## ស្ថាបត្យកម្ម (Architecture)
 
@@ -63,7 +59,7 @@ python3 synthesize.py \
 
 ## គន្លឹះដើម្បីឱ្យសំឡេងច្បាស់ដូចមនុស្ស
 
-1. **ទិន្នន័យ (Dataset)**: ថតសំឡេងអ្នកអានលីហេង (ប្រុស) និងលីហួរ (ស្រី) ក្នុងបន្ទប់ស្ងាត់ គ្មានសំឡេងរំខាន យ៉ាងតិច **3–5 ម៉ោងក្នុងម្នាក់**។
+1. **Multi-speaker vs Single-speaker**: បើចង់បានសំឡេងប្រុសលីហេងច្បាស់បំផុតពី OpenSLR42 អាចដាក់ `--slr42-speaker khm_0308` ដើម្បីរក្សាតែអ្នកអានម្នាក់។
 2. **Alignment**: ជំនួស `estimate_heuristic_durations(...)` ដោយ duration ពិតពី **Montreal Forced Aligner (MFA)**។
-3. **Vocoder**: ដំឡើងពី **Griffin-Lim** ទៅ **HiFi-GAN** ឬ **BigVGAN**។
+3. **Vocoder**: ដំឡើងពី **Griffin-Lim** ទៅ **HiFi-GAN** ឬ **BigVGAN** ដើម្បីបានគុណភាពស្ទូឌីយោ។
 4. **Lexicon**: បន្ថែមពាក្យអានពិសេសក្នុង `lexicon.json` ហើយផ្ដល់តាម `--lexicon lexicon.json`។
