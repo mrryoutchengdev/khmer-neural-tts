@@ -231,7 +231,10 @@ def main() -> None:
     opt_d = torch.optim.AdamW(net_d.parameters(), lr=args.lr, betas=(0.8, 0.99), eps=1e-9)
     sched_g = torch.optim.lr_scheduler.ExponentialLR(opt_g, gamma=0.999875)
     sched_d = torch.optim.lr_scheduler.ExponentialLR(opt_d, gamma=0.999875)
-    scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
+    if hasattr(torch, "amp") and hasattr(torch.amp, "GradScaler"):
+        scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    else:
+        scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
 
     train_ds = KhmerVitsDataset(args.data_dir / "train.jsonl", sample_rate=SAMPLE_RATE)
     if any("demo_khmer" in str(it.get("wav_path", "")) for it in train_ds.items):
@@ -247,7 +250,7 @@ def main() -> None:
         shuffle=True,
         drop_last=len(train_ds) >= args.batch_size,
         collate_fn=collate_fn,
-        num_workers=2 if device.type == "cuda" else 0,
+        num_workers=0,
         pin_memory=(device.type == "cuda"),
     )
 
@@ -298,8 +301,13 @@ def main() -> None:
             spec = spectrogram_torch(y_wav, N_FFT, HOP_LENGTH, WIN_LENGTH, center=False)
             spec_len = spec_len.clamp(max=spec.size(2))
 
+            def _ac():
+                if hasattr(torch, "amp") and hasattr(torch.amp, "autocast"):
+                    return torch.amp.autocast("cuda", enabled=use_amp)
+                return torch.cuda.amp.autocast(enabled=use_amp)
+
             # --- Forward Generator ---
-            with torch.cuda.amp.autocast(enabled=use_amp):
+            with _ac():
                 y_hat, l_length, attn, ids_slice, x_mask, z_mask, (z, z_p, m_p, logs_p, m_q, logs_q) = net_g(
                     x, x_len, spec, spec_len, sid=sid
                 )
@@ -318,7 +326,7 @@ def main() -> None:
 
             # --- Update Discriminator ---
             opt_d.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(enabled=use_amp):
+            with _ac():
                 y_d_hat_r, y_d_hat_g, _, _ = net_d(y_slice, y_hat.detach())
                 loss_d, _, _ = discriminator_loss(y_d_hat_r, y_d_hat_g)
             scaler.scale(loss_d).backward()
@@ -328,7 +336,7 @@ def main() -> None:
 
             # --- Update Generator ---
             opt_g.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(enabled=use_amp):
+            with _ac():
                 _, y_d_hat_g, fmap_r, fmap_g = net_d(y_slice, y_hat)
                 loss_dur = torch.sum(l_length.float())
                 loss_mel = F.l1_loss(y_mel.float(), y_hat_mel.float()) * args.c_mel

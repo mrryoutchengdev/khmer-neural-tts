@@ -248,15 +248,19 @@ class VitsModel(nn.Module):
         z_p = self.flow(z, y_mask, g=g)
 
         with torch.no_grad():
-            s_p_sq_r = torch.exp(-2.0 * logs_p)  # (B, C, T_x)
-            neg_cent1 = torch.sum(-0.5 * math.log(2.0 * math.pi) - logs_p, dim=1, keepdim=True).transpose(1, 2)  # (B, T_x, 1)
-            neg_cent2 = torch.matmul(-0.5 * (z_p.transpose(1, 2) ** 2), s_p_sq_r).transpose(1, 2)  # (B, T_x, T_y)
-            neg_cent3 = torch.matmul(z_p.transpose(1, 2), m_p * s_p_sq_r).transpose(1, 2)
-            neg_cent4 = torch.sum(-0.5 * (m_p ** 2) * s_p_sq_r, dim=1, keepdim=True).transpose(1, 2)
+            z_p_f = z_p.float()
+            m_p_f = m_p.float()
+            logs_p_f = logs_p.float().clamp(min=-10.0, max=10.0)
+            s_p_sq_r = torch.exp(-2.0 * logs_p_f)  # (B, C, T_x)
+            neg_cent1 = torch.sum(-0.5 * math.log(2.0 * math.pi) - logs_p_f, dim=1, keepdim=True).transpose(1, 2)  # (B, T_x, 1)
+            neg_cent2 = torch.matmul(-0.5 * (z_p_f.transpose(1, 2) ** 2), s_p_sq_r).transpose(1, 2)  # (B, T_x, T_y)
+            neg_cent3 = torch.matmul(z_p_f.transpose(1, 2), m_p_f * s_p_sq_r).transpose(1, 2)
+            neg_cent4 = torch.sum(-0.5 * (m_p_f ** 2) * s_p_sq_r, dim=1, keepdim=True).transpose(1, 2)
             neg_cent = neg_cent1 + neg_cent2 + neg_cent3 + neg_cent4
 
-            attn_mask = (x_mask.unsqueeze(2) * y_mask.unsqueeze(-1)).squeeze(1)  # (B, T_x, T_y)
-            attn_np = maximum_path_numpy(neg_cent.float().cpu().numpy(), attn_mask.float().cpu().numpy())
+            # x_mask: (B, 1, T_x) -> (B, 1, T_x, 1); y_mask: (B, 1, T_y) -> (B, 1, 1, T_y)
+            attn_mask = (x_mask.unsqueeze(3) * y_mask.unsqueeze(2)).squeeze(1)  # (B, T_x, T_y)
+            attn_np = maximum_path_numpy(neg_cent.cpu().numpy(), attn_mask.float().cpu().numpy())
             attn = torch.from_numpy(attn_np).to(device=x.device, dtype=z_p.dtype).unsqueeze(1)  # (B, 1, T_x, T_y)
 
         # Duration loss (log-domain MSE)
