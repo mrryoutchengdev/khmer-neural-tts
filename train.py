@@ -212,6 +212,21 @@ def main() -> None:
     print(f"Device: {device} | Preset: {args.preset} | Vocab: {len(tokenizer)} | Speakers: {n_speakers} [{spk_summary}]")
     print(f"Params: {model.count_parameters():,} | Train: {len(train_ds)} | Val: {len(val_ds) if val_ds else 0}")
 
+    has_real_durations = any(bool(item.get("durations")) for item in train_ds.items)
+    uses_demo_audio = any("demo_khmer" in str(item.get("wav_path", "")) for item in train_ds.items)
+    if uses_demo_audio:
+        print(
+            "[WARNING] Dataset uses synthetic demo sine-wave WAVs (data/demo_khmer). "
+            "Audio output will only hum/buzz ('ងឿងៗ') — use real Khmer speech data or tts_mms_vits.py."
+        )
+    if not has_real_durations:
+        print(
+            "[WARNING] No forced-alignment 'durations' found in train.jsonl. "
+            "Using uniform heuristic alignment + Griffin-Lim can sound muffled ('ងឿងៗ'). "
+            "For clear Khmer speech right now, run: python3 tts_mms_vits.py --text '...' "
+            "(or add MFA alignments + a HiFi-GAN vocoder)."
+        )
+
     for epoch in range(start_epoch, epochs + 1):
         t0 = time.time()
         model.train()
