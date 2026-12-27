@@ -195,6 +195,9 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--c-mel", type=float, default=45.0)
     parser.add_argument("--c-kl", type=float, default=1.0)
+    parser.add_argument("--kl-warmup-epochs", type=int, default=10, help="Ramp KL weight over first N epochs for cleaner MAS")
+    parser.add_argument("--disc-start-epoch", type=int, default=5, help="Start adversarial discriminator loss after N warmup epochs")
+    parser.add_argument("--keep-last", type=int, default=3, help="Keep only last N epoch checkpoints (saves Google Drive space)")
     parser.add_argument("--save-every", type=int, default=10, help="Save epoch checkpoint & sample WAV every N epochs")
     parser.add_argument("--sample-text", default="សួស្តី! សូមស្វាគមន៍មកកាន់ប្រព័ន្ធអក្សរទៅសំឡេងភាសាខ្មែរ។")
     parser.add_argument("--verify-asr", action="store_true", help="Run mrryoutchengdev/khmer-asr-small CER check on sample WAVs")
@@ -311,12 +314,30 @@ def main() -> None:
         f"Generator params: {net_g.count_parameters():,}"
     )
 
+    best_mel = min(
+        (float(r["loss_mel"]) for r in history if r.get("disc_on") and "loss_mel" in r),
+        default=float("inf"),
+    )
+    best_cer = min(
+        (float(r["cer_percent"]) for r in history if r.get("cer_percent") is not None),
+        default=float("inf"),
+    )
+    skipped_nan = 0
+    status_path = args.output_dir / "status.json"
+
     for epoch in range(start_epoch, args.epochs + 1):
         t0 = time.time()
         net_g.train()
         net_d.train()
         sum_g = sum_d = sum_mel = sum_kl = sum_dur = 0.0
         n_batches = 0
+
+        # Ramp KL gently over first kl_warmup_epochs so MAS alignment converges cleanly
+        if args.kl_warmup_epochs > 0 and epoch <= args.kl_warmup_epochs:
+            kl_weight = args.c_kl * max(0.1, epoch / args.kl_warmup_epochs)
+        else:
+            kl_weight = args.c_kl
+        use_disc = epoch > args.disc_start_epoch
 
         for batch in train_loader:
             x = batch["token_ids"].to(device, non_blocking=True)
@@ -351,26 +372,41 @@ def main() -> None:
             min_w = min(y_slice.size(2), y_hat.size(2))
             y_slice, y_hat = y_slice[:, :, :min_w], y_hat[:, :, :min_w]
 
-            # --- Update Discriminator ---
-            opt_d.zero_grad(set_to_none=True)
-            with _ac():
-                y_d_hat_r, y_d_hat_g, _, _ = net_d(y_slice, y_hat.detach())
-                loss_d, _, _ = discriminator_loss(y_d_hat_r, y_d_hat_g)
-            scaler.scale(loss_d).backward()
-            scaler.unscale_(opt_d)
-            torch.nn.utils.clip_grad_norm_(net_d.parameters(), args.grad_clip)
-            scaler.step(opt_d)
+            # --- Update Discriminator (after warmup) ---
+            loss_d_val = 0.0
+            if use_disc:
+                opt_d.zero_grad(set_to_none=True)
+                with _ac():
+                    y_d_hat_r, y_d_hat_g, _, _ = net_d(y_slice, y_hat.detach())
+                    loss_d, _, _ = discriminator_loss(y_d_hat_r, y_d_hat_g)
+                if torch.isfinite(loss_d):
+                    scaler.scale(loss_d).backward()
+                    scaler.unscale_(opt_d)
+                    torch.nn.utils.clip_grad_norm_(net_d.parameters(), args.grad_clip)
+                    scaler.step(opt_d)
+                    loss_d_val = float(loss_d.item())
 
             # --- Update Generator ---
             opt_g.zero_grad(set_to_none=True)
             with _ac():
-                _, y_d_hat_g, fmap_r, fmap_g = net_d(y_slice, y_hat)
                 loss_dur = torch.sum(l_length.float())
                 loss_mel = F.l1_loss(y_mel.float(), y_hat_mel.float()) * args.c_mel
-                loss_kl = kl_loss(z_p, logs_q, m_p, logs_p, z_mask) * args.c_kl
-                loss_fm = feature_loss(fmap_r, fmap_g)
-                loss_gen, _ = generator_loss(y_d_hat_g)
-                loss_g_all = loss_gen + loss_fm + loss_mel + loss_dur + loss_kl
+                loss_kl = kl_loss(z_p, logs_q, m_p, logs_p, z_mask) * kl_weight
+                if use_disc:
+                    _, y_d_hat_g, fmap_r, fmap_g = net_d(y_slice, y_hat)
+                    loss_fm = feature_loss(fmap_r, fmap_g)
+                    loss_gen, _ = generator_loss(y_d_hat_g)
+                    loss_g_all = loss_gen + loss_fm + loss_mel + loss_dur + loss_kl
+                else:
+                    loss_g_all = loss_mel + loss_dur + loss_kl
+
+            if not torch.isfinite(loss_g_all):
+                skipped_nan += 1
+                opt_g.zero_grad(set_to_none=True)
+                if use_disc:
+                    opt_d.zero_grad(set_to_none=True)
+                scaler.update()
+                continue
 
             scaler.scale(loss_g_all).backward()
             scaler.unscale_(opt_g)
@@ -379,7 +415,7 @@ def main() -> None:
             scaler.update()
 
             sum_g += float(loss_g_all.item())
-            sum_d += float(loss_d.item())
+            sum_d += loss_d_val
             sum_mel += float(loss_mel.item())
             sum_kl += float(loss_kl.item())
             sum_dur += float(loss_dur.item())
@@ -390,21 +426,31 @@ def main() -> None:
         sched_d.step()
 
         nb = max(1, n_batches)
+        ep_sec = time.time() - t0
+        avg_mel = sum_mel / nb
+        eta_min = round(((args.epochs - epoch) * ep_sec) / 60.0, 1)
+        gpu_mb = round(torch.cuda.max_memory_allocated() / 1e6, 0) if device.type == "cuda" else 0
         row = {
             "epoch": epoch,
+            "total_epochs": args.epochs,
             "step": global_step,
             "lr": round(opt_g.param_groups[0]["lr"], 7),
             "loss_g": round(sum_g / nb, 3),
             "loss_d": round(sum_d / nb, 3),
-            "loss_mel": round(sum_mel / nb, 3),
+            "loss_mel": round(avg_mel, 3),
             "loss_kl": round(sum_kl / nb, 3),
             "loss_dur": round(sum_dur / nb, 3),
-            "sec": round(time.time() - t0, 1),
+            "kl_w": round(kl_weight, 2),
+            "disc_on": use_disc,
+            "skipped_nan": skipped_nan,
+            "gpu_mb": gpu_mb,
+            "sec": round(ep_sec, 1),
+            "eta_min": eta_min,
         }
         history.append(row)
         print(json.dumps(row, ensure_ascii=False), flush=True)
 
-        # Save latest checkpoint every epoch so Colab disconnects never lose work!
+        # Save latest checkpoint atomically every epoch so disconnects never lose progress
         save_checkpoint(
             args.output_dir / "vits_latest.pt",
             epoch, global_step, vits_cfg, tokenizer, speakers_meta,
@@ -412,22 +458,72 @@ def main() -> None:
         )
         metrics_path.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
 
+        # Save best mel checkpoint after warmup
+        if epoch >= args.disc_start_epoch and avg_mel < best_mel:
+            best_mel = avg_mel
+            save_checkpoint(
+                args.output_dir / "vits_best.pt",
+                epoch, global_step, vits_cfg, tokenizer, speakers_meta,
+                net_g, net_d, opt_g, opt_d, sched_g, sched_d,
+            )
+
+        latest_sample = ""
+        latest_cer = None
         if epoch % args.save_every == 0 or epoch == args.epochs:
             save_checkpoint(
                 args.output_dir / f"vits_epoch_{epoch:04d}.pt",
                 epoch, global_step, vits_cfg, tokenizer, speakers_meta,
                 net_g, net_d, opt_g, opt_d, sched_g, sched_d,
             )
+            # Rotate old epoch checkpoints to conserve Google Drive storage
+            if args.keep_last > 0:
+                old_ckpts = sorted(args.output_dir.glob("vits_epoch_*.pt"))
+                for old_p in old_ckpts[: max(0, len(old_ckpts) - args.keep_last)]:
+                    try:
+                        old_p.unlink()
+                    except OSError:
+                        pass
+
             sample_wav = args.output_dir / f"sample_ep{epoch:04d}.wav"
             render_sample(net_g, tokenizer, args.sample_text, 0, sample_wav, device)
-            print(f"Saved sample -> {sample_wav}")
+            latest_sample = sample_wav.name
+            print(f"Saved sample -> {sample_wav}", flush=True)
             if args.verify_asr:
                 try:
                     from eval_with_asr import check_tts_wav
 
-                    check_tts_wav(sample_wav, args.sample_text)
+                    asr_res = check_tts_wav(sample_wav, args.sample_text)
+                    latest_cer = asr_res["cer_percent"]
+                    row["cer_percent"] = latest_cer
+                    metrics_path.write_text(json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
+                    if latest_cer < best_cer:
+                        best_cer = latest_cer
+                        save_checkpoint(
+                            args.output_dir / "vits_best_asr.pt",
+                            epoch, global_step, vits_cfg, tokenizer, speakers_meta,
+                            net_g, net_d, opt_g, opt_d, sched_g, sched_d,
+                        )
                 except Exception as exc:
-                    print(f"[ASR check skipped]: {exc}")
+                    print(f"[ASR check skipped]: {exc}", flush=True)
+
+        status_payload = {
+            "state": "completed" if epoch >= args.epochs else "training",
+            "updated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "epoch": epoch,
+            "total_epochs": args.epochs,
+            "step": global_step,
+            "loss_mel": round(avg_mel, 3),
+            "best_mel": None if best_mel == float("inf") else round(best_mel, 3),
+            "best_cer_percent": None if best_cer == float("inf") else round(best_cer, 2),
+            "latest_cer_percent": latest_cer,
+            "latest_sample": latest_sample,
+            "eta_min": eta_min,
+            "gpu_mb": gpu_mb,
+            "skipped_nan": skipped_nan,
+        }
+        tmp_status = status_path.with_suffix(".json.tmp")
+        tmp_status.write_text(json.dumps(status_payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp_status.replace(status_path)
 
 
 if __name__ == "__main__":
