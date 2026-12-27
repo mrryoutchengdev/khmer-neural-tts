@@ -133,7 +133,10 @@ def save_checkpoint(
     sched_g,
     sched_d,
 ) -> None:
+    import os
+
     path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_suffix(path.suffix + ".tmp")
     torch.save(
         {
             "epoch": epoch,
@@ -157,8 +160,9 @@ def save_checkpoint(
             "sched_g": sched_g.state_dict(),
             "sched_d": sched_d.state_dict(),
         },
-        path,
+        tmp_path,
     )
+    os.replace(tmp_path, path)
 
 
 @torch.no_grad()
@@ -260,23 +264,46 @@ def main() -> None:
     history: List[Dict] = []
     metrics_path = args.output_dir / "metrics.json"
 
-    resume_path = args.resume
-    if resume_path is None and (args.output_dir / "vits_latest.pt").exists():
-        resume_path = args.output_dir / "vits_latest.pt"
+    candidates: List[Path] = []
+    if args.resume:
+        candidates.append(args.resume)
+    else:
+        latest = args.output_dir / "vits_latest.pt"
+        if latest.exists():
+            candidates.append(latest)
+        candidates.extend(sorted(args.output_dir.glob("vits_epoch_*.pt"), reverse=True))
 
-    if resume_path and resume_path.exists():
-        ckpt = torch.load(resume_path, map_location=device)
-        net_g.load_state_dict(ckpt["net_g"])
-        net_d.load_state_dict(ckpt["net_d"])
-        opt_g.load_state_dict(ckpt["opt_g"])
-        opt_d.load_state_dict(ckpt["opt_d"])
-        sched_g.load_state_dict(ckpt["sched_g"])
-        sched_d.load_state_dict(ckpt["sched_d"])
-        start_epoch = ckpt["epoch"] + 1
-        global_step = ckpt.get("global_step", 0)
-        if metrics_path.exists():
-            history = json.loads(metrics_path.read_text(encoding="utf-8"))
-        print(f"Resumed from {resume_path} at epoch {start_epoch} (step {global_step})")
+    for cand in candidates:
+        if not cand.exists():
+            continue
+        try:
+            try:
+                ckpt = torch.load(cand, map_location=device, weights_only=False)
+            except TypeError:
+                ckpt = torch.load(cand, map_location=device)
+            net_g.load_state_dict(ckpt["net_g"])
+            net_d.load_state_dict(ckpt["net_d"])
+            opt_g.load_state_dict(ckpt["opt_g"])
+            opt_d.load_state_dict(ckpt["opt_d"])
+            sched_g.load_state_dict(ckpt["sched_g"])
+            sched_d.load_state_dict(ckpt["sched_d"])
+            start_epoch = ckpt["epoch"] + 1
+            global_step = ckpt.get("global_step", 0)
+            if metrics_path.exists():
+                try:
+                    history = json.loads(metrics_path.read_text(encoding="utf-8"))
+                except Exception:
+                    history = []
+            print(f"Resumed from {cand} at epoch {start_epoch} (step {global_step})")
+            break
+        except Exception as exc:
+            print(f"[WARNING] Skipping unreadable/corrupted checkpoint {cand}: {exc}")
+            if cand.name == "vits_latest.pt" and args.resume is None:
+                try:
+                    cand.unlink()
+                    print(f"[WARNING] Removed corrupted {cand} so training can save cleanly.")
+                except OSError:
+                    pass
 
     print(
         f"Device: {device} | AMP fp16: {use_amp} | Numba MAS JIT: {HAS_NUMBA}\n"

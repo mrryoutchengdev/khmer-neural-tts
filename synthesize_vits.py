@@ -39,7 +39,10 @@ def main() -> None:
     args = parser.parse_args()
 
     device = torch.device("cuda" if (args.device == "auto" and torch.cuda.is_available()) else ("cpu" if args.device == "auto" else args.device))
-    ckpt = torch.load(args.checkpoint, map_location=device)
+    try:
+        ckpt = torch.load(args.checkpoint, map_location=device, weights_only=False)
+    except TypeError:
+        ckpt = torch.load(args.checkpoint, map_location=device)
     cfg = VitsConfig(**ckpt["model_config"])
     audio_cfg = ckpt["audio_config"]
     tokenizer = PhonemeTokenizer(symbols=ckpt["vocab_symbols"])
