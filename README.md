@@ -1,37 +1,34 @@
 # ប្រព័ន្ធ AI អក្សរទៅសំឡេងខ្មែរ (Khmer Neural TTS Studio)
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-neural-tts/blob/main/Khmer_Neural_TTS_Colab.ipynb)
+Repo នេះមាន **២ ជម្រើសពេញលេញ** សម្រាប់អ្នក៖
 
-## 1. សំឡេងខ្មែរគុណភាពស្ទូឌីយោ 44.1 kHz (ណែនាំ!) — `tts_voxpocket.py`
+## ជម្រើស 1 — បង្កើត & បង្ហាត់ **VITS ពីសូន្យ ១០០%** (`train_vits.py`, មិនប្រើ VoxPocket ឬ MMS ទេ!)
 
-ប្រើ **[`muyleanging/VoxPocket-TTS-Khmer`](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (Apache-2.0, 0.89B, 44.1 kHz)** ដែលបង្ហាត់លើ **~1,010 ម៉ោង** ភាសាខ្មែរ (អក្សរខុសត្រឹម ~3.7%), គាំទ្រ៖
-- **Voice Design** សម្រាប់ **លីហេង (ប្រុស)** និង **លីហួរ (ស្រី)** ភ្លាមៗ (មិនចាំបាច់មានឯកសារសំឡេងគំរូទេ)
-- **Emotion / Style** (`calm, slow and steady`, `happy, smiling tone`, `serious and clear news-reader tone`, `whispering quietly`, `sad, low and slow tone`, ...)
-- **Voice Cloning** ពីឃ្លីបស្អាត **4–9 វិនាទី** (ប្រើតែសំឡេងដែលអ្នកមានសិទ្ធិប្រើ!)
-- **Khmer Text Normalizer (`text_norm.py`)** បំប្លែងលេខខ្មែរ/អារ៉ាប់, `៛`, `$`, `%`, អក្សរកាត់ និង `ៗ` ដោយស្វ័យប្រវត្តិ
+[![Open VITS From Scratch In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-neural-tts/blob/main/Khmer_VITS_From_Scratch_Colab.ipynb)
 
-```python
-!pip install -q -r requirements-voxpocket.txt khmer-asr
-!python3 tts_voxpocket.py --speaker lyhour --style "calm, slow and steady" --text "សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។" --verify-asr --output outputs/lyhour.wav
-!python3 tts_voxpocket.py --speaker lyheng --text "សួស្តី! ខ្ញុំឈ្មោះលីហេង។" --output outputs/lyheng.wav
-!python3 tts_voxpocket.py --dialogue dialogue_sample.txt --output outputs/dialogue.wav
+ស្ថាបត្យកម្ម **`khmer_neural_tts/vits/`** (Pure PyTorch, មិនបាច់ compile Cython ឬ MFA!):
+- `audio_torch.py` — Linear STFT & Log-Mel Spectrogram
+- `mas.py` — **Monotonic Alignment Search (MAS)** (Numba JIT + NumPy fallback)
+- `modules.py` — WaveNet `WN`, Residual Coupling Flow, Relative-Position Multi-Head Attention, HiFi-GAN `ResBlock1`
+- `model.py` — `TextEncoder` + `PosteriorEncoder` + `DurationPredictor` + `HiFiGANDecoder`
+- `discriminator.py` — **Multi-Period + Multi-Scale Discriminator (MPD + MSD)**
+- `losses.py` — LSGAN + Feature Matching + KL + Mel L1 + Duration MSE
+
+```bash
+pip install -r requirements-vits-scratch.txt -r requirements-data.txt khmer-asr
+python3 prepare_real_data.py --source openslr42 --slr42-speaker khm_0308 --output-dir data/khmer_single
+python3 eval_with_asr.py filter --dataset-dir data/khmer_single --output-meta data/khmer_clean/metadata.csv --max-cer 0.15
+python3 -m khmer_neural_tts.dataset_tools --dataset-dir data/khmer_clean --output-dir data/prepared_vits
+python3 train_vits.py --data-dir data/prepared_vits --output-dir runs/vits_khm0308 --epochs 200 --fp16 --verify-asr
+python3 synthesize_vits.py --checkpoint runs/vits_khm0308/vits_latest.pt --text "សួស្តី! នេះជាម៉ូដែល VITS ផ្ទាល់ខ្លួនរបស់ខ្ញុំ។" --verify-asr
 ```
 
-## 2. ការប្រើប្រាស់ [`mrryoutchengdev/khmer-asr-small`](https://huggingface.co/mrryoutchengdev/khmer-asr-small) (`eval_with_asr.py`)
+*(រត់លើ Google Colab T4 GPU ហើយដាក់ `--output-dir /content/drive/MyDrive/khmer_vits_khm0308` ដើម្បី save/resume ស្វ័យប្រវត្តិ!)*
 
-`khmer-asr-small` គឺជាម៉ូដែល **ASR (សំឡេង → អក្សរ)** (24M params, Zipformer-Transducer ONNX, Apache-2.0, mirror ពី `kiritts/kiri-asr-small`)។ វាមិនអាចបង្កើតសំឡេងផ្ទាល់បានទេ តែមានប្រយោជន៍ខ្លាំងសម្រាប់៖
+---
 
-1. **វាស់គុណភាពសំឡេង TTS (Round-trip CER%)**៖
-   ```bash
-   python3 eval_with_asr.py eval --wav outputs/lyhour.wav --text "សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។"
-   ```
-2. **ចម្រោះទិន្នន័យស្អាតៗមុនបង្ហាត់ TTS** (ដកឃ្លីបមានសំឡេងរំខាន/អក្សរខុសចេញ)៖
-   ```bash
-   python3 eval_with_asr.py filter --dataset-dir data/khmer_single --output-meta data/khmer_clean/metadata.csv --max-cer 0.15
-   ```
+## ជម្រើស 2 — សំឡេងខ្មែរច្បាស់ 44.1 kHz ភ្លាមៗ (`VoxPocket-TTS-Khmer`, Apache-2.0)
 
-## 3. ម៉ូដែល និងឧបករណ៍ផ្សេងទៀតក្នុង Repo នេះ
+[![Open VoxPocket In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-neural-tts/blob/main/Khmer_Neural_TTS_Colab.ipynb)
 
-- `tts_mms_vits.py` — ជម្រើសស្រាល (`facebook/mms-tts-khm`, 16 kHz, CC BY-NC 4.0)
-- `prepare_real_data.py` — ទាញយកទិន្នន័យសំឡេងខ្មែរ OpenSLR SLR42, Google FLEURS `km_kh`, `seanghay/km-speech-corpus`
-- `khmer_neural_tts/` — Khmer Text Normalizer, Rule-based G2P, Tokenizer, Audio DSP & FastSpeech-style PyTorch model (experimental/educational)
+ប្រើ `tts_voxpocket.py` ([`muyleanging/VoxPocket-TTS-Khmer`](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer)) រួមជាមួយ `eval_with_asr.py` ([`mrryoutchengdev/khmer-asr-small`](https://huggingface.co/mrryoutchengdev/khmer-asr-small)) ដើម្បីវាស់ **CER %**។
