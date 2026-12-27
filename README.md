@@ -30,3 +30,16 @@ python3 synthesize_vits.py --checkpoint exports/my_khmer_voice.pt --text "សួ
 ## 2. ជម្រើសសំឡេង 44.1 kHz ភ្លាមៗ (`VoxPocket-TTS-Khmer`, Apache-2.0)
 
 [![Open VoxPocket Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-neural-tts/blob/main/Khmer_Neural_TTS_Colab.ipynb)
+
+## 3. កម្មវិធី Android APK (`Khmer TTS & AFK`)
+
+ទាញយក **`khmer-tts-afk-debug.apk`** ពី [GitHub Releases (`v1.0.0`)](https://github.com/mrryoutchengdev/khmer-neural-tts/releases/tag/v1.0.0)៖
+- **និយាយ (TTS)** — អក្សរខ្មែរទៅសំឡេង (ប្រើ Android Native `TextToSpeech`, ជ្រើស `km-KH`, speed/pitch, ប្រវត្តិអាន)
+- **AFK Monitor** — តាមដាន `status.json`, `metrics.json`, ក្រាហ្វ Mel Loss, Best CER% និងចាក់ `sample_epXXXX.wav` ផ្ទាល់ពីម៉ាស៊ីនបង្ហាត់
+- **G2P Offline** — បំប្លែងលេខ/`៛`/`$` និងបង្ហាញ Khmer phoneme tokens
+
+Build ដោយខ្លួនឯង៖
+```bash
+bash android/build_apk.sh
+```
+

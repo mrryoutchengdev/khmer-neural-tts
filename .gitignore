@@ -11,3 +11,5 @@ outputs/
 *.wav
 *.mp3
 .DS_Store
+android/build/
+android/debug.keystore

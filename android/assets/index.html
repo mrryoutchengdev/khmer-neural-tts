@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Khmer TTS &amp; AFK</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-soft: #ccfbf1;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0 0 76px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Noto Sans Khmer", "Khmer OS", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 16px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 118, 110, 0.25);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; }
+    header p { margin: 1px 0 0; font-size: 11.5px; opacity: 0.88; }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.18);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    main { padding: 14px; max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-title { font-size: 13.5px; font-weight: 700; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .hidden { display: none !important; }
+    textarea, input[type="text"], input[type="url"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 14px;
+    }
+    textarea { min-height: 115px; line-height: 1.8; resize: vertical; }
+    textarea:focus, input:focus, select:focus { outline: 2px solid var(--primary); border-color: var(--primary); background: #fff; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; flex: 1; }
+    .btn-primary:active { background: var(--primary-dark); transform: scale(0.98); }
+    .btn-ghost { background: #f1f5f9; color: var(--ink); border: 1px solid var(--border); }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 12.5px;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .chip:active { background: var(--primary-soft); border-color: var(--primary); }
+    .slider-row { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--primary); }
+    .stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .stat-box { background: #f8fafc; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .stat-label { font-size: 11px; color: var(--muted); }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: var(--primary); transition: width 0.3s ease; }
+    .muted { font-size: 12px; color: var(--muted); }
+    .token {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      font-family: ui-monospace, monospace;
+      font-size: 11.5px;
+      margin: 2px;
+    }
+    .wave { display: flex; align-items: center; justify-content: center; gap: 4px; height: 28px; }
+    .wave span { width: 4px; height: 8px; border-radius: 99px; background: #cbd5e1; transition: height 0.15s ease; }
+    .wave.speaking span { background: var(--primary); animation: bounce 0.8s ease-in-out infinite; }
+    .wave.speaking span:nth-child(2) { animation-delay: 0.1s; }
+    .wave.speaking span:nth-child(3) { animation-delay: 0.2s; }
+    .wave.speaking span:nth-child(4) { animation-delay: 0.3s; }
+    .wave.speaking span:nth-child(5) { animation-delay: 0.4s; }
+    @keyframes bounce { 0%, 100% { height: 8px; } 50% { height: 24px; } }
+    nav.bottom {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 62px;
+      z-index: 30;
+    }
+    nav.bottom button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+    nav.bottom button.active { color: var(--primary); }
+    nav.bottom .ico { font-size: 18px; line-height: 1; }
+    .hist-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+    .hist-item:last-child { border-bottom: none; }
+    .hist-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; flex: 1; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 10px; border-radius: 10px; font-size: 11px; overflow-x: auto; margin: 8px 0 0; }
+    .notice { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; border-radius: 12px; padding: 10px 12px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Khmer TTS &amp; AFK</h1>
+      <p>ប្រព័ន្ធអក្សរទៅសំឡេង &amp; តាមដានការបង្ហាត់ VITS</p>
+    </div>
+    <span class="pill" id="statusPill">រួចរាល់</span>
+  </header>
+
+  <main>
+    <!-- TAB 1: TTS -->
+    <section id="tab-tts" class="stack" style="display:flex;flex-direction:column;gap:12px;">
+      <div id="kmWarn" class="notice hidden">
+        មិនទាន់ឃើញសំឡេងភាសាខ្មែរ (km-KH) ក្នុងទូរសព្ទទេ។ សូមចូល <strong>Settings → Text-to-speech → Google Speech Services</strong> ដើម្បីទាញសំឡេងខ្មែរ។
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>បញ្ចូលអត្ថបទខ្មែរ</span>
+          <span class="muted" id="charCount">0 តួ</span>
+        </div>
+        <textarea id="ttsInput" placeholder="វាយអត្ថបទខ្មែរនៅទីនេះ...">សួស្តី! សូមស្វាគមន៍មកកាន់កម្មវិធីអក្សរទៅសំឡេងភាសាខ្មែរ។</textarea>
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="chip" data-ins="។ ">។</button>
+          <button type="button" class="chip" data-ins="៕ ">៕</button>
+          <button type="button" class="chip" data-ins="៖ ">៖</button>
+          <button type="button" class="chip" data-ins="ៗ">ៗ</button>
+          <button type="button" class="chip" id="sampleBtn">គំរូ</button>
+          <button type="button" class="chip" id="clearBtn" style="margin-left:auto;color:var(--danger);">សម្អាត</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="wave" id="waveAnim"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="row" style="margin-top:10px;">
+          <button type="button" class="btn btn-primary" id="playBtn">▶ និយាយ</button>
+          <button type="button" class="btn btn-danger" id="stopBtn">■ បញ្ឈប់</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>ការកំណត់សំឡេង</span></div>
+        <label class="muted" for="voiceSelect">អ្នកអាន (Voice ក្នុងទូរសព្ទ)</label>
+        <select id="voiceSelect" style="margin-top:4px;"></select>
+        <div class="slider-row">
+          <div class="slider-head"><span>ល្បឿន (Speed)</span><strong id="rateVal">1.0x</strong></div>
+          <input type="range" id="rateRange" min="0.5" max="2.0" step="0.05" value="1.0" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-head"><span>កម្រិតសំឡេង (Pitch)</span><strong id="pitchVal">1.0</strong></div>
+          <input type="range" id="pitchRange" min="0.6" max="1.5" step="0.05" value="1.0" />
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>ប្រវត្តិអាន</span>
+          <button type="button" class="chip" id="clearHistBtn">លុប</button>
+        </div>
+        <div id="histList" class="muted">មិនទាន់មានប្រវត្តិទេ។</div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AFK MONITOR -->
+    <section id="tab-afk" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card">
+        <div class="card-title"><span>តភ្ជាប់ទៅ AFK Trainer Server</span></div>
+        <input type="url" id="afkUrl" placeholder="http://192.168.1.50:8080/runs/vits_afk" />
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="btn btn-primary" id="fetchAfkBtn">🔄 ទាញទិន្នន័យ</button>
+          <button type="button" class="btn btn-ghost" id="demoAfkBtn">មើលគំរូ</button>
+        </div>
+        <div class="row" style="margin-top:8px;justify-content:space-between;">
+          <label class="muted"><input type="checkbox" id="autoRefresh" /> អាប់ដេតរៀងរាល់ 10 វិនាទី</label>
+          <span class="muted" id="afkConnState">មិនទាន់តភ្ជាប់</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="afkStateTitle">ស្ថានភាពបង្ហាត់</span>
+          <span class="muted" id="afkPct">0%</span>
+        </div>
+        <div class="muted" id="afkSub">Epoch 0 / 0 • ETA —</div>
+        <div class="bar"><div id="afkBar" style="width:0%"></div></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-label">Mel Loss</div><div class="stat-val" id="mMel">—</div></div>
+        <div class="stat-box"><div class="stat-label">Best Mel</div><div class="stat-val" id="mBestMel">—</div></div>
+        <div class="stat-box"><div class="stat-label">Best CER %</div><div class="stat-val" id="mCer">—</div></div>
+        <div class="stat-box"><div class="stat-label">GPU MB</div><div class="stat-val" id="mGpu">—</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>ក្រាហ្វ Mel Loss</span></div>
+        <div id="melChart" class="muted">មិនទាន់មានទិន្នន័យក្រាហ្វទេ។</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>សំឡេងសាកល្បងថ្មីបំផុត</span></div>
+        <div id="sampleWrap" class="muted">ភ្ជាប់ server URL ដើម្បីចាក់ sample_epXXXX.wav ។</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>របៀបបើកម៉ាស៊ីនបង្ហាត់ (Wi-Fi / LAN)</span></div>
+        <pre>./run_afk.sh data/prepared_vits runs/vits_afk 300 8
+python3 -m http.server 8080</pre>
+      </div>
+    </section>
+
+    <!-- TAB 3: G2P -->
+    <section id="tab-g2p" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div class="card">
+        <div class="card-title"><span>Khmer Text Normalizer &amp; G2P (Offline)</span></div>
+        <textarea id="g2pInput" rows="3" style="min-height:80px;">សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។</textarea>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>អត្ថបទក្រោយសម្អាត (Normalized)</span></div>
+        <div id="g2pNorm" style="line-height:1.8;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span>Phoneme Tokens</span><span class="muted" id="g2pCount">0</span></div>
+        <div id="g2pTokens"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom">
+    <button type="button" class="active" data-tab="tts"><span class="ico">🔊</span><span>និយាយ</span></button>
+    <button type="button" data-tab="afk"><span class="ico">📊</span><span>AFK</span></button>
+    <button type="button" data-tab="g2p"><span class="ico">🔤</span><span>G2P</span></button>
+  </nav>
+
+  <script>
+    (() => {
+      const bridge = window.KhmerBridge || null;
+      const HIST_KEY = 'km_apk_history_v1';
+      const URL_KEY = 'km_apk_afk_url_v1';
+
+      const $ = id => document.getElementById(id);
+      const statusPill = $('statusPill');
+      const wave = $('waveAnim');
+      let voices = [];
+      let autoTimer = null;
+
+      function toast(msg) {
+        if (bridge && bridge.toast) bridge.toast(msg);
+      }
+
+      // Tabs
+      document.querySelectorAll('nav.bottom button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('nav.bottom button').forEach(b => b.classList.toggle('active', b === btn));
+          ['tts', 'afk', 'g2p'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== target));
+        });
+      });
+
+      // Native TTS Voice loading
+      function loadVoices() {
+        const sel = $('voiceSelect');
+        sel.innerHTML = '';
+        if (bridge && bridge.isReady()) {
+          try { voices = JSON.parse(bridge.getVoicesJson() || '[]'); } catch { voices = []; }
+        } else if (window.speechSynthesis) {
+          voices = (speechSynthesis.getVoices() || []).map(v => ({
+            name: v.name, lang: v.lang, label: `${v.name} (${v.lang})`, khmer: v.lang.toLowerCase().startsWith('km')
+          }));
+        }
+        voices.sort((a, b) => (a.khmer === b.khmer ? a.label.localeCompare(b.label) : (a.khmer ? -1 : 1)));
+        const hasKm = voices.some(v => v.khmer);
+        $('kmWarn').classList.toggle('hidden', hasKm);
+
+        if (!voices.length) {
+          const opt = document.createElement('option');
+          opt.value = ''; opt.textContent = 'សំឡេងលំនាំដើមរបស់ទូរសព្ទ (km-KH)';
+          sel.appendChild(opt);
+          return;
+        }
+        voices.forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.dataset.lang = v.lang;
+          opt.textContent = v.label;
+          sel.appendChild(opt);
+        });
+      }
+
+      window.onNativeTtsReady = loadVoices;
+      window.onNativeTtsEvent = ev => {
+        if (ev === 'start') {
+          statusPill.textContent = 'កំពុងនិយាយ';
+          wave.classList.add('speaking');
+        } else if (ev === 'done' || ev === 'stopped') {
+          statusPill.textContent = 'រួចរាល់';
+          wave.classList.remove('speaking');
+        } else if (ev === 'error') {
+          statusPill.textContent = 'មានបញ្ហា';
+          wave.classList.remove('speaking');
+          toast('មិនអាចនិយាយបានទេ — សូមពិនិត្យសំឡេងខ្មែរក្នុងទូរសព្ទ');
+        }
+      };
+
+      function speak(customText) {
+        const text = (typeof customText === 'string' ? customText : $('ttsInput').value).trim();
+        if (!text) { toast('សូមបញ្ចូលអត្ថបទជាមុនសិន'); return; }
+        const sel = $('voiceSelect');
+        const opt = sel.options[sel.selectedIndex];
+        const voiceName = sel.value || '';
+        const lang = (opt && opt.dataset.lang) || 'km-KH';
+        const rate = parseFloat($('rateRange').value);
+        const pitch = parseFloat($('pitchRange').value);
+
+        saveHist(text);
+        if (bridge && bridge.speak) {
+          bridge.speak(text, voiceName, lang, rate, pitch);
+        } else if (window.speechSynthesis) {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = lang; u.rate = rate; u.pitch = pitch;
+          u.onstart = () => window.onNativeTtsEvent('start');
+          u.onend = () => window.onNativeTtsEvent('done');
+          u.onerror = () => window.onNativeTtsEvent('error');
+          speechSynthesis.speak(u);
+        }
+      }
+
+      function stopSpeak() {
+        if (bridge && bridge.stop) bridge.stop();
+        else if (window.speechSynthesis) { speechSynthesis.cancel(); window.onNativeTtsEvent('stopped'); }
+      }
+
+      function updateChars() { $('charCount').textContent = `${$('ttsInput').value.trim().length} តួ`; }
+      $('ttsInput').addEventListener('input', updateChars);
+      document.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => {
+        const ta = $('ttsInput');
+        const p = ta.selectionStart || ta.value.length;
+        ta.value = ta.value.slice(0, p) + b.dataset.ins + ta.value.slice(p);
+        ta.focus(); updateChars();
+      });
+      $('sampleBtn').onclick = () => {
+        $('ttsInput').value = 'សួស្តីបងប្អូនទាំងអស់គ្នា! ថ្ងៃនេះអាកាសធាតុនៅភ្នំពេញល្អណាស់ សីតុណ្ហភាព ៣០ អង្សាសេ។';
+        updateChars();
+      };
+      $('clearBtn').onclick = () => { $('ttsInput').value = ''; updateChars(); stopSpeak(); };
+      $('rateRange').oninput = () => $('rateVal').textContent = `${parseFloat($('rateRange').value).toFixed(2).replace(/\.00$/, '.0')}x`;
+      $('pitchRange').oninput = () => $('pitchVal').textContent = parseFloat($('pitchRange').value).toFixed(2).replace(/\.00$/, '.0');
+      $('playBtn').onclick = () => speak();
+      $('stopBtn').onclick = stopSpeak;
+
+      function loadHist() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; } }
+      function saveHist(t) {
+        const next = [t, ...loadHist().filter(x => x !== t)].slice(0, 12);
+        try { localStorage.setItem(HIST_KEY, JSON.stringify(next)); } catch {}
+        renderHist();
+      }
+      function renderHist() {
+        const list = loadHist();
+        const box = $('histList');
+        if (!list.length) { box.textContent = 'មិនទាន់មានប្រវត្តិទេ។'; return; }
+        box.innerHTML = '';
+        list.forEach(t => {
+          const row = document.createElement('div');
+          row.className = 'hist-item';
+          const span = document.createElement('span');
+          span.className = 'hist-txt'; span.textContent = t;
+          const play = document.createElement('button');
+          play.className = 'chip'; play.textContent = '▶';
+          play.onclick = () => { $('ttsInput').value = t; updateChars(); speak(t); };
+          row.appendChild(span); row.appendChild(play); box.appendChild(row);
+        });
+      }
+      $('clearHistBtn').onclick = () => { try { localStorage.removeItem(HIST_KEY); } catch {} renderHist(); };
+
+      // AFK Monitor
+      function renderChart(vals) {
+        if (!vals || vals.length < 2) { $('melChart').textContent = 'មិនទាន់មានទិន្នន័យគ្រប់គ្រាន់។'; return; }
+        const w = 320, h = 110, pad = 10;
+        const mn = Math.min(...vals), mx = Math.max(...vals), span = Math.max(mx - mn, 1e-5);
+        const pts = vals.map((v, i) => `${(pad + (i / (vals.length - 1)) * (w - 2 * pad)).toFixed(1)},${(h - pad - ((v - mn) / span) * (h - 2 * pad)).toFixed(1)}`).join(' ');
+        $('melChart').innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}"><polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="${pts}"/><text x="${pad}" y="14" font-size="11" fill="#64748b">max ${mx.toFixed(1)}</text><text x="${pad}" y="${h-4}" font-size="11" fill="#64748b">min ${mn.toFixed(1)}</text></svg>`;
+      }
+
+      function applyAfkData(status, history, baseUrl) {
+        const ep = Number(status.epoch || 0), tot = Number(status.total_epochs || 1);
+        const pct = Math.min(100, (ep / Math.max(1, tot)) * 100);
+        $('afkStateTitle').textContent = `ស្ថានភាព៖ ${status.state || 'training'}`;
+        $('afkPct').textContent = `${pct.toFixed(1)}%`;
+        $('afkSub').textContent = `Epoch ${ep} / ${tot} • ETA ${status.eta_min ?? '—'} នាទី`;
+        $('afkBar').style.width = `${pct.toFixed(1)}%`;
+        $('mMel').textContent = status.loss_mel ?? '—';
+        $('mBestMel').textContent = status.best_mel ?? '—';
+        $('mCer').textContent = status.best_cer_percent != null ? `${status.best_cer_percent}%` : '—';
+        $('mGpu').textContent = status.gpu_mb ?? '—';
+        renderChart((history || []).map(r => Number(r.loss_mel)).filter(Number.isFinite));
+        if (baseUrl && status.latest_sample) {
+          const src = `${baseUrl.replace(/\/+$/, '')}/${status.latest_sample}`;
+          $('sampleWrap').innerHTML = `<audio controls src="${src}" style="width:100%"></audio><div class="muted" style="margin-top:4px;">${status.latest_sample}</div>`;
+        }
+      }
+
+      async function fetchAfk() {
+        const base = $('afkUrl').value.trim().replace(/\/+$/, '');
+        if (!base) { toast('សូមបញ្ចូល URL របស់ AFK Server'); return; }
+        try { localStorage.setItem(URL_KEY, base); } catch {}
+        $('afkConnState').textContent = 'កំពុងទាញ...';
+        try {
+          const [sRes, mRes] = await Promise.all([fetch(`${base}/status.json?t=${Date.now()}`), fetch(`${base}/metrics.json?t=${Date.now()}`)]);
+          if (!sRes.ok) throw new Error('HTTP ' + sRes.status);
+          const status = await sRes.json();
+          const metrics = mRes.ok ? await mRes.json() : [];
+          applyAfkData(status, metrics, base);
+          $('afkConnState').textContent = '✅ បានតភ្ជាប់';
+        } catch (e) {
+          $('afkConnState').textContent = '⚠️ ភ្ជាប់មិនបាន';
+          toast('ភ្ជាប់ទៅ Server មិនបានទេ');
+        }
+      }
+
+      $('fetchAfkBtn').onclick = fetchAfk;
+      $('demoAfkBtn').onclick = () => {
+        applyAfkData(
+          { state: 'demo', epoch: 120, total_epochs: 300, eta_min: 38.5, loss_mel: 21.4, best_mel: 20.9, best_cer_percent: 18.2, gpu_mb: 4820 },
+          [{loss_mel: 52}, {loss_mel: 41}, {loss_mel: 34}, {loss_mel: 28}, {loss_mel: 24.5}, {loss_mel: 21.4}],
+          ''
+        );
+        $('afkConnState').textContent = 'Demo Preview';
+      };
+      $('autoRefresh').onchange = () => {
+        clearInterval(autoTimer);
+        if ($('autoRefresh').checked) autoTimer = setInterval(fetchAfk, 10000);
+      };
+      try { $('afkUrl').value = localStorage.getItem(URL_KEY) || ''; } catch {}
+
+      // Offline Khmer G2P
+      const KD = {'០':'0','១':'1','២':'2','៣':'3','៤':'4','៥':'5','៦':'6','៧':'7','៨':'8','៩':'9'};
+      const ONES = ['សូន្យ','មួយ','ពីរ','បី','បួន','ប្រាំ','ប្រាំមួយ','ប្រាំពីរ','ប្រាំបី','ប្រាំបួន'];
+      const TENS = {1:'ដប់',2:'ម្ភៃ',3:'សាមសិប',4:'សែសិប',5:'ហាសិប',6:'ហុកសិប',7:'ចិតសិប',8:'ប៉ែតសិប',9:'កៅសិប'};
+      const CONS = {'ក':'k','ខ':'kh','គ':'k','ឃ':'kh','ង':'ng','ច':'c','ឆ':'ch','ជ':'c','ឈ':'ch','ញ':'ny','ដ':'d','ឋ':'th','ឌ':'d','ឍ':'th','ណ':'n','ត':'t','ថ':'th','ទ':'t','ធ':'th','ន':'n','ប':'b','ផ':'ph','ព':'p','ភ':'ph','ម':'m','យ':'y','រ':'r','ល':'l','វ':'v','ស':'s','ហ':'h','ឡ':'l','អ':'q'};
+      const REG = {'ក':1,'ខ':1,'គ':2,'ឃ':2,'ង':2,'ច':1,'ឆ':1,'ជ':2,'ឈ':2,'ញ':2,'ដ':1,'ឋ':1,'ឌ':2,'ឍ':2,'ណ':1,'ត':1,'ថ':1,'ទ':2,'ធ':2,'ន':2,'ប':1,'ផ':1,'ព':2,'ភ':2,'ម':2,'យ':2,'រ':2,'ល':2,'វ':2,'ស':1,'ហ':1,'ឡ':1,'អ':1};
+      const VOW = {'ា':['aa','ie'],'ិ':['e','i'],'ី':['ey','ii'],'ឹ':['ue','ue'],'ឺ':['uee','uee'],'ុ':['o','u'],'ូ':['oo','uu'],'ួ':['uo','uo'],'ើ':['ae','ee'],'ឿ':['uea','uea'],'ៀ':['ie','ie'],'េ':['ei','ee'],'ែ':['ae','ee'],'ៃ':['ay','ey'],'ោ':['ao','oo'],'ៅ':['aw','ev']};
+      function i2k(n){
+        if(n<10)return ONES[n];
+        if(n<100){const t=Math.floor(n/10),r=n%10;return r?`${TENS[t]} ${ONES[r]}`:TENS[t];}
+        if(n<1000){const h=Math.floor(n/100),r=n%100;return r?`${ONES[h]} រយ ${i2k(r)}`:`${ONES[h]} រយ`;}
+        if(n<10000){const t=Math.floor(n/1000),r=n%1000;return r?`${ONES[t]} ពាន់ ${i2k(r)}`:`${ONES[t]} ពាន់`;}
+        if(n<100000){const m=Math.floor(n/10000),r=n%10000;return r?`${ONES[m]} ម៉ឺន ${i2k(r)}`:`${ONES[m]} ម៉ឺន`;}
+        return String(n);
+      }
+      function updateG2p() {
+        let t = $('g2pInput').value.normalize('NFC').replace(/[\u200b\u200c\u200d\ufeff]/g,' ')
+          .replace(/%/g,' ភាគរយ ').replace(/៛/g,' រៀល ').replace(/\$/g,' ដុល្លារ ')
+          .replace(/[០-៩]/g,d=>KD[d])
+          .replace(/\d+(?:,\d{3})*(?:\.\d+)?/g,m=>{
+            const c=m.replace(/,/g,'');
+            if(c.includes('.')){const [l,r]=c.split('.');return ` ${i2k(+l||0)} ចុច ${[...r].map(d=>ONES[+d]).join(' ')} `;}
+            return ` ${i2k(+c)} `;
+          })
+          .replace(/[។៕!?;\n]+/g,' || ').replace(/\s+/g,' ').replace(/^[|\s]+|[|\s]+$/g,'');
+        $('g2pNorm').textContent = t || '(ទទេ)';
+        const toks = t ? ['<bos>'] : [];
+        if (t) {
+          t.split(' ').forEach(w => {
+            if (w === '||') { toks.push('<sil>'); return; }
+            if (toks.length && toks[toks.length-1] !== '<bos>' && toks[toks.length-1] !== '<sil>') toks.push('<sp>');
+            let reg = 1;
+            for (const ch of w) {
+              if (CONS[ch]) { toks.push(CONS[ch]); reg = REG[ch] || 1; }
+              else if (VOW[ch]) toks.push(VOW[ch][reg-1]);
+              else if (ch === 'ំ') toks.push(reg===1?'a':'o','m');
+              else if (ch === 'ះ') toks.push(reg===1?'a':'ea','h');
+            }
+          });
+          toks.push('<eos>');
+        }
+        $('g2pCount').textContent = `${toks.length} tokens`;
+        $('g2pTokens').innerHTML = toks.map(x => `<span class="token">${x.replace(/</g,'&lt;')}</span>`).join('');
+      }
+      $('g2pInput').addEventListener('input', updateG2p);
+
+      // Init
+      updateChars();
+      renderHist();
+      updateG2p();
+      loadVoices();
+      if (window.speechSynthesis && typeof speechSynthesis.onvoiceschanged !== 'undefined') {
+        speechSynthesis.onvoiceschanged = loadVoices;
+      }
+    })();
+  </script>
+</body>
+</html>
