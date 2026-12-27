@@ -1,48 +1,37 @@
-# ប្រព័ន្ធ AI Neural TTS ភាសាខ្មែរ (លីហេង & លីហួរ)
+# ប្រព័ន្ធ AI អក្សរទៅសំឡេងខ្មែរ (Khmer Neural TTS Studio)
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mrryoutchengdev/khmer-neural-tts/blob/main/Khmer_Neural_TTS_Colab.ipynb)
 
-## 1. បង្កើតសំឡេងខ្មែរច្បាស់ភ្លាមៗ (ណែនាំ!) — `tts_mms_vits.py`
+## 1. សំឡេងខ្មែរគុណភាពស្ទូឌីយោ 44.1 kHz (ណែនាំ!) — `tts_voxpocket.py`
 
-ប្រើ **VITS + HiFi-GAN (`facebook/mms-tts-khm`, CC BY-NC 4.0)** ភ្ជាប់ជាមួយ **Khmer Text Normalizer របស់យើង (`text_norm.py`)** ដើម្បីអានលេខខ្មែរ/អារ៉ាប់ រូបិយប័ណ្ណ (`៛`, `$`), `%`, អក្សរកាត់ (`ភ.ព.`, `គ.ម.`) និង `ៗ` បានច្បាស់ ដោយគ្មានសំឡេងរហ៊ឹម/ងឿងៗ៖
+ប្រើ **[`muyleanging/VoxPocket-TTS-Khmer`](https://huggingface.co/muyleanging/VoxPocket-TTS-Khmer) (Apache-2.0, 0.89B, 44.1 kHz)** ដែលបង្ហាត់លើ **~1,010 ម៉ោង** ភាសាខ្មែរ (អក្សរខុសត្រឹម ~3.7%), គាំទ្រ៖
+- **Voice Design** សម្រាប់ **លីហេង (ប្រុស)** និង **លីហួរ (ស្រី)** ភ្លាមៗ (មិនចាំបាច់មានឯកសារសំឡេងគំរូទេ)
+- **Emotion / Style** (`calm, slow and steady`, `happy, smiling tone`, `serious and clear news-reader tone`, `whispering quietly`, `sad, low and slow tone`, ...)
+- **Voice Cloning** ពីឃ្លីបស្អាត **4–9 វិនាទី** (ប្រើតែសំឡេងដែលអ្នកមានសិទ្ធិប្រើ!)
+- **Khmer Text Normalizer (`text_norm.py`)** បំប្លែងលេខខ្មែរ/អារ៉ាប់, `៛`, `$`, `%`, អក្សរកាត់ និង `ៗ` ដោយស្វ័យប្រវត្តិ
 
 ```python
-!git clone https://github.com/mrryoutchengdev/khmer-neural-tts.git
-%cd khmer-neural-tts
-!git pull origin main
-!pip install -q -r requirements-vits.txt
-
-# សំឡេងខ្មែរច្បាស់ (default VITS)
-!python3 tts_mms_vits.py --speaker default --text "សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។" --output outputs/khmer_clear.wav
-
-# លីហេង (ប្រុស) & លីហួរ (ស្រី) & សន្ទនា
-!python3 tts_mms_vits.py --speaker lyheng --text "សួស្តី! ខ្ញុំឈ្មោះលីហេង។" --output outputs/lyheng.wav
-!python3 tts_mms_vits.py --speaker lyhour --text "ចាស សួស្តី! ខ្ញុំឈ្មោះលីហួរ។" --output outputs/lyhour.wav
-!python3 tts_mms_vits.py --dialogue dialogue_sample.txt --output outputs/dialogue.wav
+!pip install -q -r requirements-voxpocket.txt khmer-asr
+!python3 tts_voxpocket.py --speaker lyhour --style "calm, slow and steady" --text "សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។" --verify-asr --output outputs/lyhour.wav
+!python3 tts_voxpocket.py --speaker lyheng --text "សួស្តី! ខ្ញុំឈ្មោះលីហេង។" --output outputs/lyheng.wav
+!python3 tts_voxpocket.py --dialogue dialogue_sample.txt --output outputs/dialogue.wav
 ```
 
-## 2. ហេតុអ្វីម៉ូដែល FastSpeech ពីសូន្យ (`train.py`) ឮតែ «ងឿងៗ»?
+## 2. ការប្រើប្រាស់ [`mrryoutchengdev/khmer-asr-small`](https://huggingface.co/mrryoutchengdev/khmer-asr-small) (`eval_with_asr.py`)
 
-1. `data/demo_khmer` គឺជាសំឡេង **sine-wave សិប្បនិម្មិត** មិនមែនសំឡេងមនុស្សទេ។
-2. `train.py` ប្រើ **uniform heuristic alignment** (`estimate_heuristic_durations`) ជំនួសឱ្យ forced alignment (MFA)។
-3. **Griffin-Lim vocoder** បង្កើតសំឡេងរហ៊ឹម/លោហៈ មិនច្បាស់ដូច **HiFi-GAN**។
-4. ការលាយអ្នកអានច្រើននាក់ក្នុង `speaker_id` តែមួយធ្វើឱ្យសំឡេងព្រាល។
+`khmer-asr-small` គឺជាម៉ូដែល **ASR (សំឡេង → អក្សរ)** (24M params, Zipformer-Transducer ONNX, Apache-2.0, mirror ពី `kiritts/kiri-asr-small`)។ វាមិនអាចបង្កើតសំឡេងផ្ទាល់បានទេ តែមានប្រយោជន៍ខ្លាំងសម្រាប់៖
 
-ដើម្បីបង្ហាត់សំឡេង **លីហេង (ប្រុស)** ឬ **លីហួរ (ស្រី)** ឱ្យច្បាស់ដូចមនុស្សពិត៖
-- ប្រើទិន្នន័យ **អ្នកអានតែម្នាក់** (ឧ. `python3 prepare_real_data.py --source openslr42 --slr42-speaker khm_0308`) ឬសំឡេងថតផ្ទាល់ខ្លួន។
-- Fine-tune `facebook/mms-tts-khm` តាម [`ylacombe/finetune-hf-vits`](https://github.com/ylacombe/finetune-hf-vits) (~80–150+ clips ស្អាតៗ, ~20 នាទីលើ T4 GPU) រួចដាក់ path ម៉ូដែលនោះក្នុង `tts_mms_vits.py --model <path>`។
+1. **វាស់គុណភាពសំឡេង TTS (Round-trip CER%)**៖
+   ```bash
+   python3 eval_with_asr.py eval --wav outputs/lyhour.wav --text "សួស្តី! តម្លៃ ២៥,០០០ ៛ ឬ $6.25។"
+   ```
+2. **ចម្រោះទិន្នន័យស្អាតៗមុនបង្ហាត់ TTS** (ដកឃ្លីបមានសំឡេងរំខាន/អក្សរខុសចេញ)៖
+   ```bash
+   python3 eval_with_asr.py filter --dataset-dir data/khmer_single --output-meta data/khmer_clean/metadata.csv --max-cer 0.15
+   ```
 
-## 3. ទិន្នន័យសំឡេងខ្មែរពិត (Open-License Datasets)
+## 3. ម៉ូដែល និងឧបករណ៍ផ្សេងទៀតក្នុង Repo នេះ
 
-| `--source` | Dataset | ប្រវែង | អាជ្ញាប័ណ្ណ |
-|---|---|---|---|
-| `openslr42` | [OpenSLR SLR42](https://openslr.org/42/) (`km_kh_male.zip`) | ~2,906 clips (826 MiB) | CC BY-SA 4.0 |
-| `fleurs` | [Google FLEURS `km_kh`](https://huggingface.co/datasets/google/fleurs) | ~1,654+ clips (~7 ម៉ោង) | CC BY 4.0 |
-| `km_corpus` | [`seanghay/km-speech-corpus`](https://huggingface.co/datasets/seanghay/km-speech-corpus) | ~14,838 clips (~10.4 ម៉ោង) | CC BY 4.0 |
-
-## 4. ផ្នែកបង្ហាត់ពីសូន្យ (Experimental / Educational)
-
-- `khmer_neural_tts/text_norm.py` — Khmer text normalizer (numbers, currency, abbreviations, `ៗ`)
-- `khmer_neural_tts/g2p.py` — Rule-based Khmer Grapheme-to-Phoneme (Series 1/2, coeng, diacritics)
-- `khmer_neural_tts/model.py` — Multi-speaker FastSpeech-style PyTorch model
-- `train.py` & `synthesize.py` — Training/inference loop (ត្រូវការ MFA alignment + HiFi-GAN ដើម្បីឱ្យច្បាស់)
+- `tts_mms_vits.py` — ជម្រើសស្រាល (`facebook/mms-tts-khm`, 16 kHz, CC BY-NC 4.0)
+- `prepare_real_data.py` — ទាញយកទិន្នន័យសំឡេងខ្មែរ OpenSLR SLR42, Google FLEURS `km_kh`, `seanghay/km-speech-corpus`
+- `khmer_neural_tts/` — Khmer Text Normalizer, Rule-based G2P, Tokenizer, Audio DSP & FastSpeech-style PyTorch model (experimental/educational)
