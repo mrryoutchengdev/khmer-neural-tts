@@ -23,16 +23,18 @@ import numpy as np
 from khmer_neural_tts.audio import normalize_peak, write_wav
 from khmer_neural_tts.text_norm import normalize_khmer_text
 
+import json
+
 DEFAULT_MODEL_ID = "muyleanging/VoxPocket-TTS-Khmer"
 
-VOICE_DESIGNS: Dict[str, Dict[str, str]] = {
+_FALLBACK_VOICES: Dict[str, Dict[str, str]] = {
     "lyheng": {
         "name_km": "លីហេង (ប្រុស)",
-        "desc": "A young man, warm, clear and steady voice, calm and natural Khmer narration tone",
+        "desc": "A young Cambodian man, warm, clear and steady voice, calm natural Khmer narration tone",
     },
     "lyhour": {
         "name_km": "លីហួរ (ស្រី)",
-        "desc": "A young woman, clear and bright voice, gentle and pleasant Khmer narration tone",
+        "desc": "A young Cambodian woman, clear, bright and gentle voice, pleasant natural Khmer narration tone",
     },
     "default": {
         "name_km": "ស្តង់ដារខ្មែរ (VoxPocket)",
@@ -41,12 +43,48 @@ VOICE_DESIGNS: Dict[str, Dict[str, str]] = {
 }
 
 
+def load_voice_designs(speakers_path: Path = Path("speakers.json")) -> Dict[str, Dict[str, str]]:
+    voices = dict(_FALLBACK_VOICES)
+    if speakers_path.exists():
+        try:
+            raw = json.loads(speakers_path.read_text(encoding="utf-8"))
+            for s in raw.get("speakers", []):
+                key = str(s["key"]).lower()
+                voices[key] = {
+                    "id": str(s["id"]),
+                    "name_km": f"{s.get('name_km', key)} ({s.get('gender_km', '')})".strip(),
+                    "name_km_raw": str(s.get("name_km", "")),
+                    "name_en": str(s.get("name_en", "")).lower(),
+                    "desc": str(s.get("voice_desc") or _FALLBACK_VOICES["default"]["desc"]),
+                }
+        except Exception:
+            pass
+    return voices
+
+
+VOICE_DESIGNS: Dict[str, Dict[str, str]] = load_voice_designs()
+
+
 def resolve_voice(speaker: str) -> Dict[str, str]:
-    s = (speaker or "default").strip().lower()
-    if s in ("lyheng", "លីហេង", "male", "0"):
-        return VOICE_DESIGNS["lyheng"]
-    if s in ("lyhour", "លីហួរ", "female", "1"):
-        return VOICE_DESIGNS["lyhour"]
+    raw_q = (speaker or "default").strip()
+    q = raw_q.lower()
+    if q in VOICE_DESIGNS:
+        return VOICE_DESIGNS[q]
+    aliases = {
+        "male": "lyheng",
+        "ប្រុស": "lyheng",
+        "សុខលីហេង": "lyheng",
+        "female": "lyhour",
+        "ស្រី": "lyhour",
+        "សុខហួរ": "lyhour",
+    }
+    if q in aliases and aliases[q] in VOICE_DESIGNS:
+        return VOICE_DESIGNS[aliases[q]]
+    if raw_q in aliases and aliases[raw_q] in VOICE_DESIGNS:
+        return VOICE_DESIGNS[aliases[raw_q]]
+    for info in VOICE_DESIGNS.values():
+        if raw_q == info.get("name_km_raw") or q == info.get("name_en") or q == info.get("id"):
+            return info
     return VOICE_DESIGNS["default"]
 
 

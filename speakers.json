@@ -1,8 +1,8 @@
 {
   "style_inspiration": {
     "reference_name": "Sreymom-inspired clear Khmer narration",
-    "description_km": "លំនាំការអានច្បាស់លាស់ ទន់ភ្លន់ មានចង្វាក់ឈប់ត្រឹមត្រូវ និងសំនៀងធម្មជាតិដូចអ្នកអានសំឡេងស្រីមុំ។",
-    "note_km": "ប្រព័ន្ធនេះមិនប្រើ ឬចម្លងទម្ងន់ម៉ូដែលពាណិជ្ជកម្មណាមួយទេ — អ្នកអាចថតទិន្នន័យសំឡេងផ្ទាល់ខ្លួនរបស់លីហេង (ប្រុស) និងលីហួរ (ស្រី) ដោយយករចនាបថអានច្បាស់ៗជាគំរូ ដើម្បីបង្ហាត់ម៉ូដែលពីសូន្យ។"
+    "description_km": "យកលំនាំរចនាបថអានច្បាស់លាស់ ទន់ភ្លន់ មានចង្វាក់ឈប់ត្រឹមត្រូវ និងសំនៀងធម្មជាតិដូចសំឡេងស្រីមុំ បំបែកជាច្រើនវ័យ និងកម្រិតសំឡេង។",
+    "note_km": "ប្រព័ន្ធនេះមិនចម្លងទម្ងន់ម៉ូដែលពាណិជ្ជកម្មរបស់ស្រីមុំទេ។ អាចប្រើ generate_voice_pack.py (Apache-2.0 VoxPocket + khmer-asr-small filter) ដើម្បីបង្កើតទិន្នន័យបង្ហាត់ VITS ផ្ទាល់ខ្លួន ឬជំនួសដោយសំឡេងថតពិត។"
   },
   "speakers": [
     {
@@ -12,11 +12,13 @@
       "name_en": "Lyheng",
       "gender": "male",
       "gender_km": "ប្រុស",
+      "age_group": "adult",
       "default_speed": 0.98,
+      "voice_desc": "A young Cambodian man, warm, clear and steady voice, calm natural Khmer narration tone",
       "demo_base_f0_hz": 128.0,
       "demo_pitch_range_hz": 16.0,
       "demo_formant_tilt": 0.85,
-      "description_km": "សំឡេងបុរសកក់ក្តៅ ច្បាស់លាស់ សម្រាប់អានព័ត៌មាន មេរៀន និងការសន្ទនា (លំនាំរចនាបថច្បាស់លាស់ដូចស្រីមុំ)។"
+      "description_km": "សំឡេងប្រុសកក់ក្តៅ អានច្បាស់លាស់ (សំឡេងប្រុសគោល)"
     },
     {
       "id": 1,
@@ -25,11 +27,103 @@
       "name_en": "Lyhour",
       "gender": "female",
       "gender_km": "ស្រី",
+      "age_group": "adult",
       "default_speed": 1.0,
+      "voice_desc": "A young Cambodian woman, clear, bright and gentle voice, pleasant natural Khmer narration tone",
       "demo_base_f0_hz": 218.0,
       "demo_pitch_range_hz": 26.0,
       "demo_formant_tilt": 1.15,
-      "description_km": "សំឡេងស្ត្រីភ្លឺស្រទន់ អានច្បាស់មួយៗ មានចង្វាក់ធម្មជាតិយកលំនាំរចនាបថពីសំឡេងស្រីមុំ។"
+      "description_km": "សំឡេងស្រីភ្លឺស្រទន់ អានច្បាស់មួយៗ (សំឡេងស្រីគោល)"
+    },
+    {
+      "id": 2,
+      "key": "lyheng_deep",
+      "name_km": "លីហេង-ធ្ងន់",
+      "name_en": "Lyheng Deep",
+      "gender": "male",
+      "gender_km": "ប្រុស",
+      "age_group": "mature",
+      "default_speed": 0.94,
+      "voice_desc": "A mature man with a deep, resonant, heavy bass voice, serious and clear Khmer documentary narration tone",
+      "demo_base_f0_hz": 98.0,
+      "demo_pitch_range_hz": 12.0,
+      "demo_formant_tilt": 0.72,
+      "description_km": "សំឡេងប្រុសធ្ងន់ មាំទាំ សម្រាប់អានព័ត៌មាន/ឯកសារ/រឿង"
+    },
+    {
+      "id": 3,
+      "key": "lyheng_elder",
+      "name_km": "លីហេង-ចាស់",
+      "name_en": "Lyheng Elder",
+      "gender": "male",
+      "gender_km": "ប្រុស",
+      "age_group": "elder",
+      "default_speed": 0.88,
+      "voice_desc": "An older wise grandfatherly man, slow, gentle, warm and steady Khmer storytelling voice",
+      "demo_base_f0_hz": 112.0,
+      "demo_pitch_range_hz": 14.0,
+      "demo_formant_tilt": 0.78,
+      "description_km": "សំឡេងប្រុសវ័យចំណាស់ ទន់ភ្លន់ យឺតៗ ដូចលោកតានិទានរឿង"
+    },
+    {
+      "id": 4,
+      "key": "lyheng_young",
+      "name_km": "លីហេង-ថ្មី",
+      "name_en": "Lyheng Young",
+      "gender": "male",
+      "gender_km": "ប្រុស",
+      "age_group": "young",
+      "default_speed": 1.04,
+      "voice_desc": "A bright energetic young man, crisp modern friendly voice, cheerful and clear Khmer tone",
+      "demo_base_f0_hz": 148.0,
+      "demo_pitch_range_hz": 20.0,
+      "demo_formant_tilt": 0.94,
+      "description_km": "សំឡេងប្រុសវ័យក្មេង/ថ្មី ស្វាហាប់ រួសរាយ"
+    },
+    {
+      "id": 5,
+      "key": "lyhour_mature",
+      "name_km": "លីហួរ-ចាស់",
+      "name_en": "Lyhour Mature",
+      "gender": "female",
+      "gender_km": "ស្រី",
+      "age_group": "elder",
+      "default_speed": 0.92,
+      "voice_desc": "A mature older woman, warm, calm, slightly deep and dignified Khmer voice, slow and steady pace",
+      "demo_base_f0_hz": 182.0,
+      "demo_pitch_range_hz": 18.0,
+      "demo_formant_tilt": 0.95,
+      "description_km": "សំឡេងស្រីវ័យចំណាស់/ចាស់ទុំ ទន់ភ្លន់ ស្រទន់ និងថ្លៃថ្នូរ"
+    },
+    {
+      "id": 6,
+      "key": "lyhour_soft",
+      "name_km": "លីហួរ-ស្រទន់",
+      "name_en": "Lyhour Soft",
+      "gender": "female",
+      "gender_km": "ស្រី",
+      "age_group": "young",
+      "default_speed": 0.98,
+      "voice_desc": "A sweet soft-spoken young woman, light higher-pitched airy voice, gentle smiling Khmer tone",
+      "demo_base_f0_hz": 244.0,
+      "demo_pitch_range_hz": 28.0,
+      "demo_formant_tilt": 1.24,
+      "description_km": "សំឡេងស្រីស្រទន់ ខ្ពស់ស្រាល ផ្អែមល្ហែម"
+    },
+    {
+      "id": 7,
+      "key": "lyhour_news",
+      "name_km": "លីហួរ-ព័ត៌មាន",
+      "name_en": "Lyhour News",
+      "gender": "female",
+      "gender_km": "ស្រី",
+      "age_group": "adult",
+      "default_speed": 1.0,
+      "voice_desc": "A professional female news anchor, crisp articulation, confident, serious and clear news-reader tone",
+      "demo_base_f0_hz": 208.0,
+      "demo_pitch_range_hz": 20.0,
+      "demo_formant_tilt": 1.08,
+      "description_km": "សំឡេងស្រីអានព័ត៌មាន ច្បាស់ម៉ត់ចត់ ម៉ឺងម៉ាត់"
     }
   ]
 }
